@@ -31,7 +31,9 @@ body {
 }
 
 #tutorial-page-btn {
-  margin: 4px;
+  position: absolute;
+  top: 1%;
+  left: 1%;
   padding: 7px 7px;
   background-color: #ffe19c;
 }

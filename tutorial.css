@@ -1,3 +1,11 @@
+body {
+  background-image: url('https://i.ibb.co/W4KPHw8z/20260115-010547.jpg');
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  background-size: cover;
+  margin: 10px;
+}
+
 #add-infobox-btn {
   background-image: url(https://i.ibb.co/jvZpGgFd/20251024-213808.png);
   background-size: contain;
@@ -54,4 +62,22 @@ img {
 #edit-section-btn, #delete-section-btn {
   background-color: #ffe19c;
   padding: 10px;
+}
+
+img {
+  width: 50%;
+}
+
+#tutorial-complete-btn {
+  margin-top: 20px;
+  width: 100%;
+  height: 50px;
+  background-color: gray;
+  font-size: 20px;
+}
+
+@media (max-width: 600px) {
+  img {
+    width: 100%;
+  }
 }
