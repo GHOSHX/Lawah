@@ -80,7 +80,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
     addRow1Btn.addEventListener('click', () => generateRow(null, null, rows, document.getElementById('row-list'), 'infobox'));
-    document.getElementById('add-table-btn').addEventListener('click', () => generateRow(null, null, rows, document.getElementById('row-list'), 'table'));
+    document.getElementById('add-table-btn').addEventListener('click', () => generateRow(null, null, rows, document.getElementById('row-list'), 'table', null));
     addRow2Btn.addEventListener('click', () => generateRow(null, null, rows, document.getElementById('row-list'), 'category'));
     addRow3Btn.addEventListener('click', () => generateRow(null, null, rows, document.getElementById('row-list'), 'text-area'));
     toggleInfoboxBtn.addEventListener('click', toggleRowList);
@@ -99,7 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
             data.upperToolbar = false;
         }
         toggleUpperToolbar();
-        saveState(1);
+        saveState(0);
     });
     document.getElementById('infobox-toggle-btn').addEventListener('click', function () {
         if (this.textContent === 'Main Infobox: Hide') {
@@ -108,7 +108,7 @@ document.addEventListener('DOMContentLoaded', () => {
             data.infobox = false;
         }
         toggleMainInfobox();
-        saveState(2);
+        saveState(0);
     });
     document.getElementById('show-code-btn').addEventListener('click', function () {
         const codeBlock = document.getElementById('show-code');
@@ -764,7 +764,6 @@ function assignCategoriesToRows() {
           row.subCategory = currentSubCategoryId;
           rowNode.dataset.subCategory = currentSubCategoryId;
       }
-      console.log(row?.subCategory);
       previousParentNode = rowNode.parentNode;
   });
 }
@@ -774,13 +773,15 @@ function editRow(editMode) {
     if (!rowNodes) return;
     
     rowNodes.forEach(node => {
-        const nameText = node.querySelector('.infobox-name');
-        const nameInput = node.querySelector('.name-input');
-        const infoboxImg = node.querySelector('.infobox-img');
-        const bioText = node.querySelector('.infobox-bio-text');
-        const bioInput = node.querySelector('.bio-input');
         const index = node.getAttribute('data-index');
-        const row = [...rows, ...rows.flatMap(row => row.categoryRows ?? [])].find(row => row.id == index);
+        const row = [...rows, ...rows.flatMap(row => row.categoryRows ?? [])].find(row => row.node == node);
+        const nameText = row.type.includes('infobox') || row.type === 'sub-category' || row.type === 'category' ? node.querySelector('.infobox-name') : null;
+        const nameInput = row.type.includes('infobox') || row.type === 'sub-category' || row.type === 'category' ? node.querySelector('.name-input') : null;
+        const titleText = row.type === 'infobox-royal' ? node.querySelector('.infobox-title') : null;
+        const titleInput = row.type === 'infobox-royal' ? node.querySelector('.title-input') : null;
+        const bioText = row.type.includes('infobox') || row.type === 'text-area' ? node.querySelector('.infobox-bio-text') : null;
+        const bioInput = row.type.includes('infobox') || row.type === 'text-area' ? node.querySelector('.bio-input') : null;
+        const infoboxImg = row.type.includes('infobox') ? node.querySelector('.infobox-img') : null;
         const toggleCategoryBtn = node.querySelector('.toggle-category-btn');
         const isCategoryVisible = toggleCategoryBtn ? getComputedStyle(toggleCategoryBtn).backgroundImage.includes('https://i.ibb.co/s91K27m8/20251024-091953.png') : null;
           
@@ -791,36 +792,47 @@ function editRow(editMode) {
                 }
             }
             node.classList.toggle('row-edit-mode');
-            if (row.type === 'infobox' || row.type === 'sub-category' || row.type === 'category') {
+            if (nameText) {
                 nameInput.value = nameText.textContent;
             }
             
-            if (row.type === 'infobox' || row.type === 'text-area') {
+            if (titleText) {
+                titleInput.value = titleText.textContent;
+            }
+            
+            if (bioText) {
                 bioInput.innerHTML = bioText.innerHTML;
             }
-            if (row.type === 'infobox') {
+            if (row.type.includes('infobox')) {
                 editSection(node, row, editMode);
             }
         } else {
             node.classList.toggle('row-edit-mode');
-            if (row.type === 'infobox' || row.type === 'sub-category' || row.type === 'category') {
+            if (nameText) {
                 if (nameInput.value.trim()) {
                     row.name = nameInput.value;
                     nameText.textContent = nameInput.value;
                 }
             }
+
+            if (titleText) {
+                if (titleInput.value.trim()) {
+                    row.title = titleInput.value;
+                    titleText.textContent = titleInput.value;
+                }
+            }
             
-            if (row.type === 'infobox') {
+            if (infoboxImg) {
                 row.imgSrc = infoboxImg.src;
             }
             
-            if (row.type === 'infobox' || row.type === 'text-area') {
+            if (bioText) {
                 if (bioInput.innerHTML.trim()) {
                     row.bio = bioInput.innerHTML;
                     bioText.innerHTML = bioInput.innerHTML;
                 }
             }
-            if (row.type === 'infobox') {
+            if (row.type.includes('infobox')) {
                 editSection(node, row, editMode);
             }
         }
@@ -1039,7 +1051,7 @@ function handleRowClick(event) {
     } else if (target.classList.contains('see-more-btn')) {
         toggleBio(rowNode, target);
     } else if (target.classList.contains('copy-row-btn')) {
-        generateRow(rowNode, row, row.parentArray, rowNode.parentNode, 'copy');
+        generateRow(rowNode, row, row.parentArray, rowNode.parentNode, 'copy', null);
     } else if (target.classList.contains('delete-btn')) {
         const className = rowNode.classList[0];
         const type = className.replace('-wrapper', '');
@@ -1048,8 +1060,6 @@ function handleRowClick(event) {
         generateSection('section-template', rowNode, row, null);
     } else if (target.classList.contains('add-section-btn2')) {
         generateSection('section-template2', rowNode, row, null);
-    } else if (target.classList.contains('generate-preset-btn')) {
-        presetGenerateSection(rowNode, row);
     } else if (target.classList.contains('toggle-category-btn')) {
         toggleCategory(rowNode);
     } else if (target.classList.contains('add-sub-cat-btn')) {
@@ -1175,10 +1185,11 @@ function toggleCategory(catNode) {
 }
 
 // generates rows
-function generateRow(elementNode, element, rowArray, rowList, type) {
+async function generateRow(elementNode, element, rowArray, rowList, type) {
     let template;
     let isClone;
     let firstRow;
+    let presetType;
     let objects = [];
     const newId = Date.now();
     if (type === 'copy') {
@@ -1216,6 +1227,16 @@ function generateRow(elementNode, element, rowArray, rowList, type) {
             rowList.insertBefore(template, elementNode.nextElementSibling);
         }
     } else {
+        if (type === 'infobox') {
+            document.getElementById('infobox-selection').style.display = 'block';
+            const infoboxType = await infoboxTypeSelect();
+            document.getElementById('infobox-selection').style.display = 'none';
+            
+            if (!infoboxType) return;
+            type = infoboxType.type;
+            presetType = infoboxType.presetType;
+        }
+      
         template = document.getElementById(`${type}-template`).content.cloneNode(true);
         
         isClone = false;
@@ -1224,6 +1245,10 @@ function generateRow(elementNode, element, rowArray, rowList, type) {
     }
     alignRows([...rowList.children], rowArray);
     actionManager(null, objects, null, null, 'element-delete');
+
+    if (presetType) {
+        presetGenerateSection(objects[0].node, objects[0], presetType);
+    }
 } 
 
 function updateRow(template, row, parentArray, parentNode, type, isClone) {
@@ -1264,7 +1289,7 @@ function updateRow(template, row, parentArray, parentNode, type, isClone) {
         }
         parentArray.push(newRow);
         updateSubCategory(template, newRow);
-    } else if (type === 'infobox') {
+    } else if (type === 'infobox' || type === 'infobox-royal') {
         if (isClone) {
             newRow = row;
             newRow.sections.forEach(arr => {
@@ -1275,12 +1300,13 @@ function updateRow(template, row, parentArray, parentNode, type, isClone) {
                 id: newId,
                 name: 'Infobox No.' + (rows.length ? rows.length + 1 : 1),
                 bio: 'Write description about the subject here...',
-                imgSrc: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/No-Image-Placeholder.svg/660px-No-Image-Placeholder.svg.png?20200912122019',
-                type: 'infobox',
+                imgSrc: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQgdmov8p6VHSUGQ5G1wLs-Jcqls0WQtHw5aFGJo3GVv_6iW8BnR6E6H30&s=10',
+                type: type,
                 subCategory: subCategoryId,
                 sections: [],
                 position: 0
             };
+            type === 'infobox-royal' ? newRow.title = 'Character title' : null;
         }
         parentArray.push(newRow);
         updateInfobox(template, newRow);
@@ -1381,7 +1407,7 @@ function updateCategory(row, category) {
           updateTextArea(template, miniRow);
         } else if (miniRow.type === 'table') {
           updateTable(template, miniRow);
-        } else if (miniRow.type === 'infobox') {
+        } else if (miniRow.type.includes('infobox')) {
           updateInfobox(template, miniRow);
         }
         
@@ -1414,6 +1440,8 @@ function updateInfobox(row, infobox) {
     const name = infoboxNode.querySelector('.infobox-name');
     const bio = infoboxNode.querySelector('.infobox-bio-text');
     const nameInput = infoboxNode.querySelector('.name-input');
+    const title = infobox.title ? infoboxNode.querySelector('.infobox-title') : null;
+    const titleInput = infobox.title ? infoboxNode.querySelector('.title-input') : null;
     const bioInput = infoboxNode.querySelector('.bio-input');
     
     const editMode = editButton.textContent === '✔️';
@@ -1422,10 +1450,16 @@ function updateInfobox(row, infobox) {
         infoboxNode.querySelector('.control-room').style.display = 'block';
         infoboxNode.classList.add('row-edit-mode');
         nameInput.value = infobox.name;
+        if (infobox.title) {
+            titleInput.value = infobox.title;
+        }
         bioInput.innerHTML = infobox.bio;
     } else {
         infoboxNode.classList.remove('row-edit-mode');
         name.textContent = infobox.name;
+        if (infobox.title) {
+            title.textContent = infobox.title;
+        }
         bio.innerHTML = infobox.bio;
     }
     infoboxNode.querySelector('.infobox-img').src = infobox.imgSrc;
@@ -2079,7 +2113,7 @@ function loadState(reload) {
               updateTextArea(template, row);
             } else if (row.type === 'table') {
               updateTable(template, row);
-            } else if (row.type === 'infobox') {
+            } else if (row.type === 'infobox' || row.type === 'infobox-royal') {
               updateInfobox(template, row);
             }
             
@@ -2112,9 +2146,10 @@ function loadState(reload) {
         
         articleStore.getAll().onsuccess = function (event) {
             const articles = event.target.result;
-            articles.sort((a, b) => b.articleId - a.articleId);
+            articles.sort((a, b) => b.lastOpen - a.lastOpen);
             
             articles.forEach(article => {
+                console.log(article.lastOpen)
                 const template = document.getElementById('article-template').content.cloneNode(true);
                 template.querySelector('.article-section').dataset.id = article.articleId;
                 if (article.articleId == currentArticleId) {
@@ -2146,6 +2181,9 @@ function loadState(reload) {
                 }
                 content.style.display = '';
                 loadElements();
+                saveState(0);
+            } else {
+                window.location.href = 'main.html';
             }
         };
     }
@@ -2184,6 +2222,7 @@ async function downloadFile() {
     try {
       const articleData = {
         articleId: currentArticleId,
+        lastOpen: 0,
         data: data,
         rows: rows,
         cells: cells
@@ -2256,6 +2295,7 @@ function saveState(trigger) {
 
     const articleData = {
         articleId: currentArticleId,
+        lastOpen: newId,
         data: data,
         rows: rows,
         cells: cells,
@@ -2371,27 +2411,69 @@ function presetGenerateCell(type) {
     });
 }
 
+function infoboxTypeSelect() {
+    return new Promise((resolve) => {
+        document.getElementById('add-infobox-default-btn').addEventListener('click', () => resolve({type: 'infobox', presetType: null}), {once: true});
+        document.getElementById('add-infobox-character-btn').addEventListener('click', () => resolve({type: 'infobox', presetType: 'character'}), {once: true});
+        document.getElementById('add-infobox-royal-btn').addEventListener('click', () => resolve({type: 'infobox-royal', presetType: 'character-royal'}), {once: true});
+        document.getElementById('add-infobox-location-btn').addEventListener('click', () => resolve({type: 'infobox', presetType: 'location'}), {once: true});
+        document.getElementById('close-infobox-select-btn').addEventListener('click', () => resolve(null), {once: true});
+    });
+}
+
 // Generates premade rows for the infoboxes
-function presetGenerateSection(row, infobox) {
+function presetGenerateSection(row, infobox, type) {
     let presetSectionCells = [];
-    
-    presetSectionCells = [
-        { text: 'Full name:', id: 1 },
-        { text: 'Born:', id: 2 },
-        { text: 'Gender:', id: 3 },
-        { text: 'Languages:', id: 4 },
-        { text: 'Nationality:', id: 5 },
-        { text: 'Home:', id: 6 },
-        { text: 'Occupation:', id: 7 },
-        { text: 'Species:', id: 8 },
-        { text: 'Religion:', id: 9 }
-    ];
+
+    if (type === 'character') {
+        presetSectionCells = [
+            { templateId: 'section-template', text: 'Full name:', id: 1 },
+            { templateId: 'section-template', text: 'Born:', id: 2 },
+            { templateId: 'section-template', text: 'Gender:', id: 3 },
+            { templateId: 'section-template', text: 'Languages:', id: 4 },
+            { templateId: 'section-template', text: 'Nationality:', id: 5 },
+            { templateId: 'section-template', text: 'Home:', id: 6 },
+            { templateId: 'section-template', text: 'Occupation:', id: 7 },
+            { templateId: 'section-template', text: 'Species:', id: 8 },
+            { templateId: 'section-template', text: 'Religion:', id: 9 }
+        ];
+    } if (type === 'character-royal') {
+        presetSectionCells = [
+            { templateId: 'section-template2', text: 'King of Joe Doe Land', id: 1 },
+            { templateId: 'section-template', text: 'Reign duration:', id: 2 },
+            { templateId: 'section-template', text: 'Predecessor:', id: 3 },
+            { templateId: 'section-template', text: 'Successor:', id: 4 },
+            { templateId: 'section-template2', text: 'Personal Infomation', id: 5 },
+            { templateId: 'section-template', text: 'Full name:', id: 6 },
+            { templateId: 'section-template', text: 'Born:', id: 7 },
+            { templateId: 'section-template', text: 'Gender:', id: 8 },
+            { templateId: 'section-template', text: 'Languages:', id: 9 },
+            { templateId: 'section-template', text: 'Nationality:', id: 10 },
+            { templateId: 'section-template', text: 'Home:', id: 11 },
+            { templateId: 'section-template', text: 'Occupation:', id: 12 },
+            { templateId: 'section-template', text: 'Species:', id: 13 },
+            { templateId: 'section-template', text: 'Religion:', id: 14 }
+        ];
+    } else if (type === 'location') {
+        presetSectionCells = [
+            { templateId: 'section-template', text: 'Capital:', id: 1 },
+            { templateId: 'section-template', text: 'Biggest city:', id: 2 },
+            { templateId: 'section-template', text: 'Other names:', id: 3 },
+            { templateId: 'section-template', text: 'Notable cities:', id: 4 },
+            { templateId: 'section-template', text: 'Established', id: 5 },
+            { templateId: 'section-template', text: 'Demonyn:', id: 6 },
+            { templateId: 'section-template', text: 'Official languages:', id: 7 },
+            { templateId: 'section-template', text: 'Religion:', id: 8 },
+            { templateId: 'section-template', text: 'Government:', id: 9 },
+            { templateId: 'section-template', text: 'Currency:', id: 10 }
+        ];
+    }
     
     presetSectionCells.sort((a, b) => a.id - b.id);
     
     presetSectionCells.forEach((cell, index) => {
         setTimeout(() => {
-            generateSection('section-template', row, infobox, `<b>${cell.text}</b>`);
+            generateSection(cell.templateId, row, infobox, `<b>${cell.text}</b>`);
         }, index * 100);
     });
 }

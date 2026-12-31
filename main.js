@@ -64,14 +64,15 @@ document.addEventListener('DOMContentLoaded', () => {
           // Restore data
           const newArticle = {
               articleId: newId,
+              lastOpen: newId,
               data: uploadedData.data,
               rows: uploadedData.infoboxes || uploadedData.rows,
               cells: uploadedData.cells
           };
-          articles.push(newArticle);
+          articles.unshift(newArticle);
           
           updateSection(template, newArticle);
-          document.getElementById('article-list').appendChild(template);
+          document.getElementById('article-list').prepend(template);
           document.getElementById('clear-all-btn').style.display = 'inline';
           saveState();
     
@@ -102,6 +103,7 @@ function generateArticle() {
     
     const newArticle = {
         articleId: newId,
+        lastOpen: newId,
         data: newData,
         rows: [],
         cells: []
@@ -226,15 +228,23 @@ function loadState() {
         
         if (articles && articles.length > 0) {
             document.getElementById('clear-all-btn').style.display = 'inline';
+            articles.forEach(article => {
+                if (article && !article.lastOpen) {
+                    article.lastOpen = article.articleId;
+                }
+            })
+
+            articles.sort((a, b) => b.lastOpen - a.lastOpen);
             
             articles.forEach(article => {
                 if (article) {
                   const template = document.getElementById('section-template').content.cloneNode(true);
                   updateSection(template, article);
-                  console.log('Section: ' + article.articleId);
+                  console.log('Section: ' + article.articleId, article.lastOpen);
                   document.getElementById('article-list').appendChild(template);
                 }
             });
+            saveState();
         }
     };
 }
