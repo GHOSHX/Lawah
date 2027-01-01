@@ -2144,22 +2144,6 @@ function loadState(reload) {
         const transaction = db.transaction(['articles'], 'readonly');
         const articleStore = transaction.objectStore('articles');
         
-        articleStore.getAll().onsuccess = function (event) {
-            const articles = event.target.result;
-            articles.sort((a, b) => b.lastOpen - a.lastOpen);
-            
-            articles.forEach(article => {
-                console.log(article.lastOpen)
-                const template = document.getElementById('article-template').content.cloneNode(true);
-                template.querySelector('.article-section').dataset.id = article.articleId;
-                if (article.articleId == currentArticleId) {
-                    template.querySelector('.article-section').style.backgroundColor = '#fff0c7';
-                }
-                template.querySelector('.article-title').textContent = article.data.title;
-                document.getElementById('article-list').appendChild(template);
-            });
-        };
-        
         articleStore.get(currentArticleId).onsuccess = function(event) {
             const articleData = event.target.result;
             
@@ -2305,6 +2289,27 @@ function saveState(trigger) {
 
     transaction.oncomplete = function() {
         console.log('Data saved to IndexedDB');
+        loadArticleList();
+    };
+}
+
+function loadArticleList() {
+    const transaction = db.transaction(['articles'], 'readonly');
+    const articleStore = transaction.objectStore('articles');
+
+    articleStore.getAll().onsuccess = function (event) {
+        const articles = event.target.result;
+        articles.sort((a, b) => b.lastOpen - a.lastOpen);
+        
+        articles.forEach(article => {
+            const template = document.getElementById('article-template').content.cloneNode(true);
+            template.querySelector('.article-section').dataset.id = article.articleId;
+            if (article.articleId == currentArticleId) {
+                template.querySelector('.article-section').style.backgroundColor = '#fff0c7';
+            }
+            template.querySelector('.article-title').textContent = article.data.title;
+            document.getElementById('article-list').appendChild(template);
+        });
     };
 }
 
